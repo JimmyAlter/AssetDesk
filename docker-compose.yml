@@ -1,0 +1,51 @@
+# Self-hosted AssetDesk: the API with its SQLite file on a named volume, the
+# built frontend on nginx, and an optional daily backup.
+#
+#   JWT_SECRET=$(openssl rand -hex 32) AGENT_TOKEN=$(openssl rand -hex 32) docker compose up -d --build
+#   docker compose --profile backup up -d    # also start the daily backup
+#
+# App on http://localhost:8080, API on http://localhost:4000. To serve it on
+# another host, set PUBLIC_API_URL and PUBLIC_APP_URL and rebuild.
+services:
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    init: true
+    environment:
+      NODE_ENV: production
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET to a long random value}
+      AGENT_TOKEN: ${AGENT_TOKEN:-}
+      CORS_ORIGIN: ${PUBLIC_APP_URL:-http://localhost:8080}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+    ports:
+      - "4000:4000"
+    volumes:
+      - assetdesk-data:/data
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${PUBLIC_API_URL:-http://localhost:4000}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+
+  # Copies the live database to ./backups once a day and keeps the last 14.
+  backup:
+    profiles: [backup]
+    build: ./backend
+    restart: unless-stopped
+    init: true
+    environment:
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+    user: root
+    command: ["sh", "-c", "while true; do node scripts/backup.js /backups; sleep 86400; done"]
+    volumes:
+      - assetdesk-data:/data
+      - ./backups:/backups
+
+volumes:
+  assetdesk-data:
