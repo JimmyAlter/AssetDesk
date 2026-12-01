@@ -93,3 +93,45 @@ jobs:
           name: playwright-traces
           path: frontend/test-results
           retention-days: 7
+
+  # Run the PowerShell check-in agent for real against a local API, on
+  # Windows PowerShell 5.1 and PowerShell 7.
+  agent:
+    runs-on: windows-latest
+    env:
+      AGENT_TOKEN: ci-agent-token
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+        working-directory: backend
+      - name: Start the API
+        shell: pwsh
+        run: |
+          Start-Process node -ArgumentList 'backend/src/server.js' -WindowStyle Hidden
+          for ($i = 0; $i -lt 30; $i++) {
+            try { Invoke-RestMethod http://localhost:4000/api/health | Out-Null; exit 0 } catch { Start-Sleep 1 }
+          }
+          throw 'API did not start'
+      - name: Dry run prints the inventory
+        shell: pwsh
+        run: |
+          $inv = ./agent/Send-AssetCheckin.ps1 -DryRun | Out-String | ConvertFrom-Json
+          foreach ($field in 'hostname', 'os', 'cpu', 'ramGb', 'disks', 'macAddresses') {
+            if (-not $inv.$field) { throw "missing $field" }
+          }
+      - name: Check in with Windows PowerShell 5.1
+        shell: powershell
+        run: ./agent/Send-AssetCheckin.ps1 -ApiUrl http://localhost:4000 -Token $env:AGENT_TOKEN -Location CI
+      - name: Check in again with PowerShell 7 (updates the same asset)
+        shell: pwsh
+        run: ./agent/Send-AssetCheckin.ps1 -ApiUrl http://localhost:4000 -Token $env:AGENT_TOKEN -Location CI
+      - name: A wrong token is rejected
+        shell: pwsh
+        run: |
+          try { ./agent/Send-AssetCheckin.ps1 -ApiUrl http://localhost:4000 -Token wrong -Retries 1 } catch { exit 0 }
+          throw 'expected a 401'

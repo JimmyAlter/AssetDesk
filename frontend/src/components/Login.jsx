@@ -100,6 +100,9 @@ const Login = ({ onLogin, busy, error }) => {
           <p className="login-foot">
             The API runs on a free tier and sleeps when idle, so the first sign-in can take up to a minute.
           </p>
+          <p className="login-foot">
+            <a className="portfolio-link" href="https://thiagolangone.vercel.app">← Back to the portfolio</a>
+          </p>
         </div>
       </div>
     </div>

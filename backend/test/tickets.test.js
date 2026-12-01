@@ -106,3 +106,34 @@ test('unknown ticket ids return 404', async () => {
     assert.equal(res.body.error, 'Ticket not found')
   }
 })
+
+test('a ticket can be linked to an asset when created and later', async () => {
+  const [asset, other] = (await ctx.request('GET', '/api/assets', { token: ctx.tokens.admin })).body
+
+  const created = await ctx.request('POST', '/api/tickets', {
+    token: ctx.tokens.tech, body: { title: 'Fan noise', assetId: asset.id },
+  })
+  assert.equal(created.status, 201)
+  assert.equal(created.body.asset_id, asset.id)
+  assert.equal(created.body.asset_tag, asset.tag)
+  assert.equal(created.body.asset_name, asset.name)
+
+  const moved = await patch(created.body.id, { assetId: other.id })
+  assert.equal(moved.status, 200)
+  assert.equal(moved.body.asset_id, other.id)
+
+  const cleared = await patch(created.body.id, { assetId: null })
+  assert.equal(cleared.body.asset_id, null)
+  assert.equal(cleared.body.asset_tag, null)
+})
+
+test('assetId must point at an existing asset', async () => {
+  for (const assetId of [999999, 'AD-0192', 1.5]) {
+    const res = await ctx.request('POST', '/api/tickets', {
+      token: ctx.tokens.admin, body: { title: 'Bad asset', assetId },
+    })
+    assert.equal(res.status, 400, `assetId ${assetId}`)
+  }
+  const ticket = await createTicket()
+  assert.equal((await patch(ticket.id, { assetId: 999999 })).status, 400)
+})

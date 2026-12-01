@@ -7,6 +7,7 @@ import TicketDetail from './components/TicketDetail'
 import Assets from './components/Assets'
 import Users from './components/Users'
 import Modal from './components/Modal'
+import WakeNotice from './components/WakeNotice'
 import { navItems } from './components/navItems'
 import { PlusIcon } from './components/Icons'
 import { apiFetch } from './api'
@@ -14,7 +15,7 @@ import { isManager } from './permissions'
 import { mergeTickets } from './tickets'
 
 const SESSION_KEY = 'assetdesk-session'
-const EMPTY_TICKET = { title: '', priority: 'medium', description: '' }
+const EMPTY_TICKET = { title: '', priority: 'medium', description: '', assetId: null }
 
 const loadSession = () => {
   try {
@@ -173,7 +174,12 @@ function App() {
   }
 
   if (!token) {
-    return <Login onLogin={handleLogin} busy={loading} error={notice} />
+    return (
+      <>
+        <WakeNotice />
+        <Login onLogin={handleLogin} busy={loading} error={notice} />
+      </>
+    )
   }
 
   const visibleNav = navItems.filter((item) => !item.managersOnly || isManager(user))
@@ -183,6 +189,7 @@ function App() {
 
   return (
     <div className="shell">
+      <WakeNotice />
       <Sidebar items={visibleNav} view={currentView} user={user} onNavigate={setView} onLogout={() => logout()} />
 
       <main className="main">
@@ -255,6 +262,18 @@ function App() {
             </select>
           </label>
           <label>
+            <span>Asset (optional)</span>
+            <select
+              value={newTicket.assetId ?? ''}
+              onChange={(e) => setNewTicket({ ...newTicket, assetId: e.target.value === '' ? null : Number(e.target.value) })}
+            >
+              <option value="">No asset</option>
+              {assets.map((asset) => (
+                <option key={asset.id} value={asset.id}>{asset.tag} · {asset.name}</option>
+              ))}
+            </select>
+          </label>
+          <label>
             <span>Description</span>
             <textarea
               rows="4"
@@ -278,6 +297,7 @@ function App() {
             ticket={selectedTicket}
             user={user}
             users={users}
+            assets={assets}
             onUpdate={handleTicketUpdate}
           />
         )}
