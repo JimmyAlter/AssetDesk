@@ -15,12 +15,14 @@ test('an admin can create, assign and resolve a ticket', async ({ page }) => {
   // Authorization header replaced Content-Type.
   await page.locator('.topbar').getByRole('button', { name: 'New ticket' }).click()
   await page.getByPlaceholder('Brief summary of the issue').fill('E2E: projector offline')
+  await page.getByLabel('Asset (optional)').selectOption({ label: 'AD-0407 · Mac Mini M2' })
   await page.getByRole('button', { name: 'Create ticket' }).click()
   await expect(page.locator('.modal-form')).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Tickets' }).click()
   await page.locator('.row--button', { hasText: 'E2E: projector offline' }).click()
-  await page.locator('.field select').selectOption({ label: 'Field Technician · Field Tech' })
+  await expect(page.locator('.detail-list')).toContainText('AD-0407 · Mac Mini M2')
+  await page.getByLabel('Assign to').selectOption({ label: 'Field Technician · Field Tech' })
   await expect(page.locator('.detail-list')).toContainText('Field Technician')
 
   const actions = page.locator('.ticket-detail__actions')

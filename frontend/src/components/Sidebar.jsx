@@ -58,6 +58,7 @@ const Sidebar = ({ items, view, user, onNavigate, onLogout }) => (
         <LogoutIcon />
         <span>Sign out</span>
       </button>
+      <a className="portfolio-link" href="https://thiagolangone.vercel.app">← Back to the portfolio</a>
     </div>
   </aside>
 )
