@@ -33,6 +33,22 @@ const TICKETS_TABLE = `
   );
 `
 
+// Inventory columns filled in by the Windows check-in agent. Older databases
+// get them added in place; seeded assets leave them NULL.
+const ASSET_INVENTORY_COLUMNS = {
+  hostname: 'TEXT',
+  serial: 'TEXT',
+  manufacturer: 'TEXT',
+  model: 'TEXT',
+  os: 'TEXT',
+  cpu: 'TEXT',
+  ram_gb: 'REAL',
+  disks: 'TEXT',
+  logged_in_user: 'TEXT',
+  ip_addresses: 'TEXT',
+  mac_addresses: 'TEXT',
+}
+
 const columnsOf = (table) => db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name)
 
 // Databases created before ticket assignment existed stored requester and
@@ -82,6 +98,11 @@ const init = () => {
       last_seen TEXT NOT NULL
     );
   `)
+  const assetColumns = columnsOf('assets')
+  for (const [name, type] of Object.entries(ASSET_INVENTORY_COLUMNS)) {
+    if (!assetColumns.includes(name)) db.exec(`ALTER TABLE assets ADD COLUMN ${name} ${type}`)
+  }
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS assets_serial ON assets(serial) WHERE serial IS NOT NULL')
   migrateLegacyTickets()
   db.exec(TICKETS_TABLE)
 }
